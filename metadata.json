@@ -1,0 +1,6 @@
+{
+  "name": "Proyecto Espejo Cognitivo (PEC)",
+  "description": "Luminax Sentinel Core: Transparencia criptográfica absoluta y telemetría de eventos on-chain sin huella de identidad digital con WebPush VAPID (RFC 8292).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

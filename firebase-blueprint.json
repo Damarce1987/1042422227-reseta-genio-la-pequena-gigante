@@ -1,0 +1,554 @@
+{
+  "entities": {
+    "UserProfilePrivate": {
+      "title": "UserProfilePrivate",
+      "description": "Perfil privado autenticado del operador Reynax OS con aislamiento estricto de PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["operator", "admin"]
+        },
+        "mfaVerified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "mfaVerified", "createdAt", "updatedAt"]
+    },
+    "ReynaxWorkspace": {
+      "title": "ReynaxWorkspace",
+      "description": "Espacio soberano de configuración del kernel Reynax OS y Filtro de Frecuencia Zero-Knowledge.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kernelMode": {
+          "type": "string",
+          "enum": ["VIRTUAL_MICROKERNEL_V4", "STANDALONE", "DIAGNOSTIC"]
+        },
+        "frequencyHz": {
+          "type": "number"
+        },
+        "filterSensitivity": {
+          "type": "number"
+        },
+        "mirrorPrivacyActive": {
+          "type": "boolean"
+        },
+        "merkleRoot": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 130,
+          "pattern": "^0x[a-fA-F0-9]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "kernelMode",
+        "frequencyHz",
+        "filterSensitivity",
+        "mirrorPrivacyActive",
+        "merkleRoot",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReynaxHybridState": {
+      "title": "ReynaxHybridState",
+      "description": "Mutación inmutable sellada en tiempo real dentro de la subcolección de estados híbridos.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collectionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "operation": {
+          "type": "string",
+          "enum": ["SET", "UPDATE", "IMMUTABLE_COMMIT"]
+        },
+        "merkleHash": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 130
+        },
+        "zkVerified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "collectionName",
+        "operation",
+        "merkleHash",
+        "zkVerified",
+        "createdAt"
+      ]
+    },
+    "ReynaxNode": {
+      "title": "ReynaxNode",
+      "description": "Nodo distribuido del ecosistema Reynax OS (Android, Windows, Cloud Run, Edge Sensor).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nodeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nodeType": {
+          "type": "string",
+          "enum": ["ANDROID", "WINDOWS", "CLOUD_RUN", "EDGE_SENSOR"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ONLINE", "SYNCING", "IDLE"]
+        },
+        "latencyMs": {
+          "type": "number"
+        },
+        "memoryMb": {
+          "type": "number"
+        },
+        "kernelChannel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "nodeName",
+        "nodeType",
+        "status",
+        "latencyMs",
+        "memoryMb",
+        "kernelChannel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReynaxTelemetrySnapshot": {
+      "title": "ReynaxTelemetrySnapshot",
+      "description": "Instantánea de observabilidad cuántica y telemetría no invasiva libre de PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quantumDecoherenceRate": {
+          "type": "number"
+        },
+        "telemetryThroughputKbps": {
+          "type": "number"
+        },
+        "networkJitterUs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "quantumDecoherenceRate",
+        "telemetryThroughputKbps",
+        "networkJitterUs",
+        "createdAt"
+      ]
+    },
+    "AlgorithmAuditRecord": {
+      "title": "AlgorithmAuditRecord",
+      "description": "Registro auditado de algoritmo, nombre, componente, huella SHA-256 y primitivas en Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "algorithmId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "algorithmName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "componentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "filePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "CRYPTO_SECURITY",
+            "SIGNAL_FREQUENCY",
+            "ZERO_TRUST_NETWORK",
+            "BIO_QUANTUM_AI",
+            "SPATIAL_GEODETIC",
+            "FINTECH_LEDGER",
+            "CLOUD_PERSISTENCE"
+          ]
+        },
+        "criticality": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "STANDARD"]
+        },
+        "auditStatus": {
+          "type": "string",
+          "enum": ["PENDING", "AUDITED", "FLAGGED"]
+        },
+        "codeSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "lineCount": {
+          "type": "number"
+        },
+        "primitives": {
+          "type": "array",
+          "description": "Lista acotada (máx. 8) de primitivas detectadas en el módulo."
+        },
+        "auditNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "auditedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "algorithmId",
+        "algorithmName",
+        "componentName",
+        "filePath",
+        "category",
+        "criticality",
+        "auditStatus",
+        "codeSha256",
+        "lineCount",
+        "primitives",
+        "auditNotes",
+        "auditedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TradeSecretPolicyRecord": {
+      "title": "TradeSecretPolicyRecord",
+      "description": "Política y regla de protección de secreto industrial sincronizada por workspace en Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "policyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "classification": {
+          "type": "string",
+          "enum": ["SECRETO_INDUSTRIAL_CORE", "CONFIDENCIAL_I_D", "USO_INTERNO_RESTRINGIDO"]
+        },
+        "protectionLayer": {
+          "type": "string",
+          "enum": ["ZERO_KNOWLEDGE_HASH_ONLY", "AES_256_GCM_CSEK", "FIRESTORE_ABAC_MASTER_GATE", "MIRROR_ZERO_RETENTION"]
+        },
+        "enforced": {
+          "type": "boolean"
+        },
+        "ndaRequired": {
+          "type": "boolean"
+        },
+        "codeExposurePolicy": {
+          "type": "string",
+          "enum": ["SHA256_DIGEST_ONLY", "NO_SOURCE_EXPORT"]
+        },
+        "sha256PolicyDigest": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "controlReference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "policyId",
+        "title",
+        "classification",
+        "protectionLayer",
+        "enforced",
+        "ndaRequired",
+        "codeExposurePolicy",
+        "sha256PolicyDigest",
+        "controlReference",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GovernanceBridgeRecord": {
+      "title": "GovernanceBridgeRecord",
+      "description": "Registro verificable de cumplimiento normativo DIAN/RUMCO/ANM, sincronización GitBook y trazabilidad de propiedad intelectual.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jurisdiction": {
+          "type": "string",
+          "enum": ["DIAN", "RUMCO", "ANM", "COPYRIGHT_IP", "GITBOOK_SSOT", "MIRROR_ECHO"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["TAX_COMPLIANCE", "MINING_REGISTRY", "IP_COPYRIGHT", "WEBHOOK_SYNC", "AI_OPINION", "FEEDBACK_LOOP"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["VERIFIED", "PENDING_REVIEW", "SYNCED", "ACTION_REQUIRED"]
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "contentSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "recordId",
+        "jurisdiction",
+        "title",
+        "category",
+        "status",
+        "referenceCode",
+        "contentSha256",
+        "summary",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfilePrivate" },
+      "description": "Perfil privado del operador autenticado (PII aislada por UID)."
+    },
+    "/reynax_workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/ReynaxWorkspace" },
+      "description": "Configuración soberana del kernel Reynax OS por propietario."
+    },
+    "/reynax_workspaces/{workspaceId}/hybrid_states/{mutationId}": {
+      "schema": { "$ref": "#/entities/ReynaxHybridState" },
+      "description": "Registro inmutable append-only de mutaciones de estado híbrido."
+    },
+    "/reynax_workspaces/{workspaceId}/nodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/ReynaxNode" },
+      "description": "Nodos conectados al bus neuronal del workspace."
+    },
+    "/reynax_workspaces/{workspaceId}/telemetry_snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/ReynaxTelemetrySnapshot" },
+      "description": "Muestras de telemetría cuántica no invasiva."
+    },
+    "/reynax_workspaces/{workspaceId}/algorithm_audits/{algorithmId}": {
+      "schema": { "$ref": "#/entities/AlgorithmAuditRecord" },
+      "description": "Inventario auditado de algoritmos, componentes y huellas SHA-256 sincronizado en la nube."
+    },
+    "/reynax_workspaces/{workspaceId}/trade_secret_policies/{policyId}": {
+      "schema": { "$ref": "#/entities/TradeSecretPolicyRecord" },
+      "description": "Políticas activas de secreto industrial, clasificación de PI y salvaguardas criptográficas."
+    },
+    "/reynax_workspaces/{workspaceId}/governance_records/{recordId}": {
+      "schema": { "$ref": "#/entities/GovernanceBridgeRecord" },
+      "description": "Registros verificables del puente de gobernanza normativa DIAN/RUMCO/ANM, GitBook y propiedad intelectual."
+    }
+  }
+}

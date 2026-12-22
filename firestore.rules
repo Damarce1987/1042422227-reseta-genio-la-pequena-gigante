@@ -1,0 +1,467 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'jhoanacabana16@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/reynax_workspaces/$(workspaceId)) &&
+        get(/databases/$(database)/documents/reynax_workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Static Validation Blueprints (Zero DB reads) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'mfaVerified', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'mfaVerified', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role is string && data.role in ['operator', 'admin'] &&
+        data.mfaVerified is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'kernelMode', 'frequencyHz',
+          'filterSensitivity', 'mirrorPrivacyActive', 'merkleRoot', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'kernelMode', 'frequencyHz',
+          'filterSensitivity', 'mirrorPrivacyActive', 'merkleRoot', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.kernelMode is string && data.kernelMode in ['VIRTUAL_MICROKERNEL_V4', 'STANDALONE', 'DIAGNOSTIC'] &&
+        (data.frequencyHz is int || data.frequencyHz is float) && data.frequencyHz >= 1 && data.frequencyHz <= 2000 &&
+        (data.filterSensitivity is int || data.filterSensitivity is float) && data.filterSensitivity >= 10 && data.filterSensitivity <= 100 &&
+        data.mirrorPrivacyActive is bool &&
+        data.merkleRoot is string && data.merkleRoot.size() >= 4 && data.merkleRoot.size() <= 130 && data.merkleRoot.matches('^0x[a-fA-F0-9]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHybridState(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'collectionName', 'operation', 'merkleHash', 'zkVerified', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'collectionName', 'operation', 'merkleHash', 'zkVerified', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        data.collectionName is string && data.collectionName.size() >= 1 && data.collectionName.size() <= 64 &&
+        data.operation is string && data.operation in ['SET', 'UPDATE', 'IMMUTABLE_COMMIT'] &&
+        data.merkleHash is string && data.merkleHash.size() >= 6 && data.merkleHash.size() <= 130 &&
+        data.zkVerified is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNode(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'nodeName', 'nodeType', 'status',
+          'latencyMs', 'memoryMb', 'kernelChannel', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'nodeName', 'nodeType', 'status',
+          'latencyMs', 'memoryMb', 'kernelChannel', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        data.nodeName is string && data.nodeName.size() >= 1 && data.nodeName.size() <= 120 &&
+        data.nodeType is string && data.nodeType in ['ANDROID', 'WINDOWS', 'CLOUD_RUN', 'EDGE_SENSOR'] &&
+        data.status is string && data.status in ['ONLINE', 'SYNCING', 'IDLE'] &&
+        (data.latencyMs is int || data.latencyMs is float) && data.latencyMs >= 0 && data.latencyMs <= 10000 &&
+        (data.memoryMb is int || data.memoryMb is float) && data.memoryMb >= 0 && data.memoryMb <= 1048576 &&
+        data.kernelChannel is string && data.kernelChannel.size() >= 3 && data.kernelChannel.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTelemetrySnapshot(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'quantumDecoherenceRate',
+          'telemetryThroughputKbps', 'networkJitterUs', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'quantumDecoherenceRate',
+          'telemetryThroughputKbps', 'networkJitterUs', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        (data.quantumDecoherenceRate is int || data.quantumDecoherenceRate is float) &&
+        data.quantumDecoherenceRate >= 0 && data.quantumDecoherenceRate <= 1 &&
+        (data.telemetryThroughputKbps is int || data.telemetryThroughputKbps is float) &&
+        data.telemetryThroughputKbps >= 0 && data.telemetryThroughputKbps <= 10000000 &&
+        (data.networkJitterUs is int || data.networkJitterUs is float) &&
+        data.networkJitterUs >= 0 && data.networkJitterUs <= 1000000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAlgorithmAudit(data, workspaceId, algorithmId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'algorithmId', 'algorithmName', 'componentName',
+          'filePath', 'category', 'criticality', 'auditStatus', 'codeSha256',
+          'lineCount', 'primitives', 'auditNotes', 'auditedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'algorithmId', 'algorithmName', 'componentName',
+          'filePath', 'category', 'criticality', 'auditStatus', 'codeSha256',
+          'lineCount', 'primitives', 'auditNotes', 'auditedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        isValidId(data.algorithmId) &&
+        data.algorithmId == algorithmId &&
+        data.algorithmName is string && data.algorithmName.size() >= 1 && data.algorithmName.size() <= 160 &&
+        data.componentName is string && data.componentName.size() >= 1 && data.componentName.size() <= 120 &&
+        data.filePath is string && data.filePath.size() >= 1 && data.filePath.size() <= 200 &&
+        data.category is string && data.category in [
+          'CRYPTO_SECURITY', 'SIGNAL_FREQUENCY', 'ZERO_TRUST_NETWORK',
+          'BIO_QUANTUM_AI', 'SPATIAL_GEODETIC', 'FINTECH_LEDGER', 'CLOUD_PERSISTENCE'
+        ] &&
+        data.criticality is string && data.criticality in ['CRITICAL', 'HIGH', 'STANDARD'] &&
+        data.auditStatus is string && data.auditStatus in ['PENDING', 'AUDITED', 'FLAGGED'] &&
+        data.codeSha256 is string && data.codeSha256.size() == 64 && data.codeSha256.matches('^[a-fA-F0-9]{64}$') &&
+        (data.lineCount is int || data.lineCount is float) && data.lineCount >= 1 && data.lineCount <= 50000 &&
+        data.primitives is list && data.primitives.size() >= 1 && data.primitives.size() <= 8 &&
+        data.primitives[0] is string &&
+        data.auditNotes is string && data.auditNotes.size() <= 500 &&
+        data.auditedBy is string && data.auditedBy.size() >= 1 && data.auditedBy.size() <= 254 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTradeSecretPolicy(data, workspaceId, policyId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'policyId', 'title', 'classification',
+          'protectionLayer', 'enforced', 'ndaRequired', 'codeExposurePolicy',
+          'sha256PolicyDigest', 'controlReference', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'policyId', 'title', 'classification',
+          'protectionLayer', 'enforced', 'ndaRequired', 'codeExposurePolicy',
+          'sha256PolicyDigest', 'controlReference', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        isValidId(data.policyId) &&
+        data.policyId == policyId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.classification is string && data.classification in [
+          'SECRETO_INDUSTRIAL_CORE', 'CONFIDENCIAL_I_D', 'USO_INTERNO_RESTRINGIDO'
+        ] &&
+        data.protectionLayer is string && data.protectionLayer in [
+          'ZERO_KNOWLEDGE_HASH_ONLY', 'AES_256_GCM_CSEK', 'FIRESTORE_ABAC_MASTER_GATE', 'MIRROR_ZERO_RETENTION'
+        ] &&
+        data.enforced is bool &&
+        data.ndaRequired is bool &&
+        data.codeExposurePolicy is string && data.codeExposurePolicy in ['SHA256_DIGEST_ONLY', 'NO_SOURCE_EXPORT'] &&
+        data.sha256PolicyDigest is string && data.sha256PolicyDigest.size() == 64 && data.sha256PolicyDigest.matches('^[a-fA-F0-9]{64}$') &&
+        data.controlReference is string && data.controlReference.size() >= 1 && data.controlReference.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGovernanceRecord(data, workspaceId, recordId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'recordId', 'jurisdiction', 'title',
+          'category', 'status', 'referenceCode', 'contentSha256', 'summary',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'recordId', 'jurisdiction', 'title',
+          'category', 'status', 'referenceCode', 'contentSha256', 'summary',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        isValidId(data.recordId) &&
+        data.recordId == recordId &&
+        data.jurisdiction is string && data.jurisdiction in [
+          'DIAN', 'RUMCO', 'ANM', 'COPYRIGHT_IP', 'GITBOOK_SSOT', 'MIRROR_ECHO'
+        ] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.category is string && data.category in [
+          'TAX_COMPLIANCE', 'MINING_REGISTRY', 'IP_COPYRIGHT', 'WEBHOOK_SYNC', 'AI_OPINION', 'FEEDBACK_LOOP'
+        ] &&
+        data.status is string && data.status in [
+          'VERIFIED', 'PENDING_REVIEW', 'SYNCED', 'ACTION_REQUIRED'
+        ] &&
+        data.referenceCode is string && data.referenceCode.size() >= 1 && data.referenceCode.size() <= 80 &&
+        data.contentSha256 is string && data.contentSha256.size() == 64 && data.contentSha256.matches('^[a-fA-F0-9]{64}$') &&
+        data.summary is string && data.summary.size() <= 600 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Connection test probe path (non-sensitive connectivity check)
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // Admin registry
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // Private User Profiles (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().role == 'operator' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'mfaVerified', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Reynax OS Sovereign Workspaces
+    match /reynax_workspaces/{workspaceId} {
+      allow get: if isVerifiedUser() && isValidId(workspaceId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['kernelMode', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['frequencyHz', 'filterSensitivity', 'mirrorPrivacyActive', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['merkleRoot', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['name', 'kernelMode', 'frequencyHz', 'filterSensitivity', 'mirrorPrivacyActive', 'merkleRoot', 'updatedAt'])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(workspaceId) && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Subcollection: Immutable Hybrid States (Master Gate + Append-Only)
+      match /hybrid_states/{mutationId} {
+        allow get: if isVerifiedUser() && isValidId(workspaceId) && isValidId(mutationId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(mutationId) &&
+          isValidHybridState(incoming(), workspaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isWorkspaceOwner(workspaceId);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(mutationId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+
+      // Subcollection: Distributed Kernel Nodes (Master Gate)
+      match /nodes/{nodeId} {
+        allow get: if isVerifiedUser() && isValidId(workspaceId) && isValidId(nodeId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(nodeId) &&
+          isValidNode(incoming(), workspaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwner(workspaceId);
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(nodeId) &&
+          isValidNode(incoming(), workspaceId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (
+              isWorkspaceOwner(workspaceId) && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['latencyMs', 'status', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['memoryMb', 'status', 'updatedAt'])
+              )
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(nodeId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+
+      // Subcollection: Non-Invasive Telemetry Snapshots (Master Gate + Append-Only)
+      match /telemetry_snapshots/{snapshotId} {
+        allow get: if isVerifiedUser() && isValidId(workspaceId) && isValidId(snapshotId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(snapshotId) &&
+          isValidTelemetrySnapshot(incoming(), workspaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isWorkspaceOwner(workspaceId);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(snapshotId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+
+      // Subcollection: Algorithm & Component Audit Inventory (Master Gate + Strict Schema + Action Updates)
+      match /algorithm_audits/{algorithmId} {
+        allow get: if isVerifiedUser() && isValidId(workspaceId) && isValidId(algorithmId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(algorithmId) &&
+          isValidAlgorithmAudit(incoming(), workspaceId, algorithmId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwner(workspaceId);
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(algorithmId) &&
+          isValidAlgorithmAudit(incoming(), workspaceId, algorithmId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().algorithmId == existing().algorithmId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (
+              isWorkspaceOwner(workspaceId) && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['auditStatus', 'auditNotes', 'auditedBy', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'algorithmName', 'componentName', 'filePath', 'category', 'criticality',
+                  'auditStatus', 'codeSha256', 'lineCount', 'primitives', 'auditNotes', 'auditedBy', 'updatedAt'
+                ])
+              )
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(algorithmId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+
+      // Subcollection: Trade Secret & Security Governance Policies (Master Gate + Strict Schema)
+      match /trade_secret_policies/{policyId} {
+        allow get: if isVerifiedUser() && isValidId(workspaceId) && isValidId(policyId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(policyId) &&
+          isValidTradeSecretPolicy(incoming(), workspaceId, policyId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwner(workspaceId);
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(policyId) &&
+          isValidTradeSecretPolicy(incoming(), workspaceId, policyId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().policyId == existing().policyId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (
+              isWorkspaceOwner(workspaceId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'enforced', 'ndaRequired', 'classification', 'sha256PolicyDigest', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(policyId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+
+      // Subcollection: Lumia Governance & Compliance Automation Bridge Records (Master Gate + Strict Schema)
+      match /governance_records/{recordId} {
+        allow get: if isVerifiedUser() && isValidId(workspaceId) && isValidId(recordId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(recordId) &&
+          isValidGovernanceRecord(incoming(), workspaceId, recordId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwner(workspaceId);
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(recordId) &&
+          isValidGovernanceRecord(incoming(), workspaceId, recordId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().recordId == existing().recordId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (
+              isWorkspaceOwner(workspaceId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'summary', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(recordId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+    }
+  }
+}

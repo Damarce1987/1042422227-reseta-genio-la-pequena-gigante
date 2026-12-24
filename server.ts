@@ -70,6 +70,24 @@ import {
   processThoughtEchoZeroRetention,
   addGovernanceFeedback
 } from "./src/server/governanceBridgeEngine.js";
+import {
+  getStrategicAuditState,
+  runReconciliation,
+  applyManualRecordOverride,
+  resetStrategicAudit
+} from "./src/server/strategicAuditEngine.js";
+import {
+  getCryptoLabOverview,
+  signAndVerifyEd25519Demo,
+  verifyExternalEd25519,
+  validateDianUblXml,
+  inspectContractSnippet
+} from "./src/server/cryptoAndDianUblEngine.js";
+import {
+  isWasmSanitizerNative,
+  sanitizePayloadDeepWithWasm,
+  sanitizeTextWithWasm
+} from "./src/lib/wasmPayloadSanitizer.js";
 import webpush from "web-push";
 
 dotenv.config();
@@ -255,6 +273,104 @@ async function startServer() {
       }
     }
     next();
+  });
+
+  // Native WebAssembly Payload Sanitization Middleware for all mutating /api requests
+  const wasmSanitizerStats = {
+    requestsScanned: 0,
+    totalBytesInspected: 0,
+    totalBytesNeutralized: 0,
+    threatsBlocked: 0,
+    recentEvents: [] as Array<{
+      at: string;
+      method: string;
+      path: string;
+      bytesRemoved: number;
+      rules: string[];
+    }>
+  };
+
+  app.use("/api", (req, res, next) => {
+    const engine = isWasmSanitizerNative() ? "WEBASSEMBLY_NATIVE" : "BYTE_FALLBACK";
+    res.setHeader("X-Wasm-Sanitizer", engine);
+
+    // Skip double-mutating raw payload inspection endpoint itself (handled explicitly inside route)
+    if (req.path === "/security/wasm-sanitizer/inspect") {
+      next();
+      return;
+    }
+
+    if (
+      (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") &&
+      req.body &&
+      typeof req.body === "object"
+    ) {
+      const preserveAngleBrackets =
+        req.path === "/crypto-lab/dian-ubl/validate" ||
+        req.path === "/crypto-lab/contract/inspect";
+      const report = sanitizePayloadDeepWithWasm(req.body, {
+        stripAngleBrackets: !preserveAngleBrackets
+      });
+      req.body = report.value;
+      wasmSanitizerStats.requestsScanned += 1;
+      wasmSanitizerStats.totalBytesInspected += report.totalBytesInspected;
+      wasmSanitizerStats.totalBytesNeutralized += report.totalBytesRemoved;
+      res.setHeader("X-Wasm-Removed-Bytes", String(report.totalBytesRemoved));
+
+      if (report.totalBytesRemoved > 0 || report.blockedKeysCount > 0 || report.rulesTriggered.length > 0) {
+        wasmSanitizerStats.threatsBlocked += 1;
+        wasmSanitizerStats.recentEvents.unshift({
+          at: new Date().toISOString(),
+          method: req.method,
+          path: req.path,
+          bytesRemoved: report.totalBytesRemoved,
+          rules: report.rulesTriggered
+        });
+        if (wasmSanitizerStats.recentEvents.length > 15) {
+          wasmSanitizerStats.recentEvents.pop();
+        }
+      }
+    }
+    next();
+  });
+
+  app.get("/api/security/wasm-sanitizer/stats", (_req, res) => {
+    res.json({
+      success: true,
+      stats: {
+        engine: isWasmSanitizerNative() ? "WEBASSEMBLY_NATIVE" : "BYTE_FALLBACK",
+        ...wasmSanitizerStats
+      }
+    });
+  });
+
+  app.post("/api/security/wasm-sanitizer/inspect", (req, res) => {
+    const raw = typeof req.body?.payload === "string" ? req.body.payload : "";
+    const result = sanitizeTextWithWasm(raw, { stripAngleBrackets: true });
+    wasmSanitizerStats.requestsScanned += 1;
+    wasmSanitizerStats.totalBytesInspected += result.originalBytes;
+    wasmSanitizerStats.totalBytesNeutralized += result.bytesRemoved;
+    if (result.bytesRemoved > 0 || result.rulesTriggered.length > 0) {
+      wasmSanitizerStats.threatsBlocked += 1;
+      wasmSanitizerStats.recentEvents.unshift({
+        at: new Date().toISOString(),
+        method: "POST",
+        path: "/api/security/wasm-sanitizer/inspect",
+        bytesRemoved: result.bytesRemoved,
+        rules: result.rulesTriggered
+      });
+      if (wasmSanitizerStats.recentEvents.length > 15) {
+        wasmSanitizerStats.recentEvents.pop();
+      }
+    }
+    res.json({
+      success: true,
+      result,
+      stats: {
+        engine: isWasmSanitizerNative() ? "WEBASSEMBLY_NATIVE" : "BYTE_FALLBACK",
+        ...wasmSanitizerStats
+      }
+    });
   });
 
   // Neural Gateway telemetry dashboard retrieval
@@ -7624,6 +7740,95 @@ async function startServer() {
   });
 
   // ==========================================
+  // LUMINAX AUDITORIA ESTRATEGICA (LRI 79.4% vs 93.1% & MASTER JSON)
+  // ==========================================
+  app.get('/api/strategic-audit/state', (_req, res) => {
+    try {
+      const state = getStrategicAuditState();
+      res.json({ success: true, state });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Error generando estado de Auditoría Estratégica.'
+      });
+    }
+  });
+
+  app.post('/api/strategic-audit/reconcile', (req, res) => {
+    try {
+      const { dossierA, dossierB, trustPolicy, fuzzyThreshold } = req.body || {};
+      const allowedPolicies = [
+        'PREFER_TRUST_SCORE',
+        'PREFER_RECENCY',
+        'PREFER_SOURCE_B',
+        'PREFER_SOURCE_A'
+      ];
+      if (trustPolicy !== undefined && !allowedPolicies.includes(trustPolicy)) {
+        res.status(400).json({ error: 'Política de confianza inválida.' });
+        return;
+      }
+      const state = runReconciliation({
+        dossierA,
+        dossierB,
+        trustPolicy,
+        fuzzyThreshold: typeof fuzzyThreshold === 'number' ? fuzzyThreshold : undefined
+      });
+      res.json({ success: true, state });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Error reconciliando expedientes JSON.'
+      });
+    }
+  });
+
+  app.post('/api/strategic-audit/override-record', (req, res) => {
+    try {
+      const { recordKey, choice } = req.body || {};
+      if (choice !== 'SOURCE_A' && choice !== 'SOURCE_B' && choice !== 'MERGED') {
+        res.status(400).json({ error: 'Selección inválida. Usa SOURCE_A, SOURCE_B o MERGED.' });
+        return;
+      }
+      const state = applyManualRecordOverride(String(recordKey || ''), choice);
+      res.json({ success: true, state });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Error aplicando resolución manual.'
+      });
+    }
+  });
+
+  app.post('/api/strategic-audit/reset', (_req, res) => {
+    try {
+      const state = resetStrategicAudit();
+      res.json({ success: true, state });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Error restaurando expedientes base.'
+      });
+    }
+  });
+
+  app.get('/api/strategic-audit/export', (_req, res) => {
+    try {
+      const state = getStrategicAuditState();
+      res.json({
+        success: true,
+        masterDossier: {
+          ...state.masterJson,
+          domainBreakdown: state.domainBreakdown,
+          counts: state.counts,
+          roadmap: state.roadmap,
+          immutableLog: state.immutableLog,
+          chainValid: state.chainValid
+        }
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Error exportando JSON Maestro.'
+      });
+    }
+  });
+
+  // ==========================================
   // LUMINAX RISC-V TELEMETRY CONTROLLER & REINAX OS
   // ==========================================
   let riscvControllerState = {
@@ -8505,6 +8710,63 @@ async function startServer() {
     } catch (err) {
       res.status(500).json({
         error: err instanceof Error ? err.message : "Error exportando certificado verificable."
+      });
+    }
+  });
+
+  // Real Cryptography & Standards Lab: Ed25519 (RFC 8032), DIAN XML UBL 2.1 (XXE-blocked), .sol vs Solana .rs, Extrimian ZKP Guide
+  app.get("/api/crypto-lab/overview", (_req, res) => {
+    res.json({ success: true, overview: getCryptoLabOverview() });
+  });
+
+  app.post("/api/crypto-lab/ed25519/sign-and-verify", (req, res) => {
+    try {
+      const message = typeof req.body?.message === "string" ? req.body.message : "";
+      const result = signAndVerifyEd25519Demo(message);
+      res.json({ success: true, result });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Error firmando o verificando mensaje con Ed25519."
+      });
+    }
+  });
+
+  app.post("/api/crypto-lab/ed25519/verify", (req, res) => {
+    try {
+      const message = typeof req.body?.message === "string" ? req.body.message : "";
+      const publicKey = typeof req.body?.publicKey === "string" ? req.body.publicKey : "";
+      const signature = typeof req.body?.signature === "string" ? req.body.signature : "";
+      const result = verifyExternalEd25519(message, publicKey, signature);
+      res.json({ success: true, result });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Error verificando firma Ed25519 externa."
+      });
+    }
+  });
+
+  app.post("/api/crypto-lab/dian-ubl/validate", (req, res) => {
+    try {
+      const xmlContent = typeof req.body?.xmlContent === "string" ? req.body.xmlContent : "";
+      const technicalKey = typeof req.body?.technicalKey === "string" ? req.body.technicalKey : undefined;
+      const environmentType = req.body?.environmentType === "1" || req.body?.environmentType === "2" ? req.body.environmentType : undefined;
+      const result = validateDianUblXml({ xmlContent, technicalKey, environmentType });
+      res.json({ success: true, result });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Error validando estructura XML UBL 2.1."
+      });
+    }
+  });
+
+  app.post("/api/crypto-lab/contract/inspect", (req, res) => {
+    try {
+      const source = typeof req.body?.source === "string" ? req.body.source : "";
+      const result = inspectContractSnippet(source);
+      res.json({ success: true, result });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Error analizando fragmento de contrato."
       });
     }
   });

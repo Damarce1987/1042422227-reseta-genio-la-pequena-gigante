@@ -515,6 +515,96 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "StrategicAuditRecord": {
+      "title": "StrategicAuditRecord",
+      "description": "Instantánea consolidada del JSON Maestro de Auditoría Estratégica con índices LRI y raíz Merkle SHA-256.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "auditId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "trustPolicy": {
+          "type": "string",
+          "enum": ["PREFER_TRUST_SCORE", "PREFER_RECENCY", "PREFER_SOURCE_B", "PREFER_SOURCE_A"]
+        },
+        "sourceALriPct": {
+          "type": "number"
+        },
+        "sourceBLriPct": {
+          "type": "number"
+        },
+        "consolidatedLriPct": {
+          "type": "number"
+        },
+        "masterRecordCount": {
+          "type": "number"
+        },
+        "conflictsResolved": {
+          "type": "number"
+        },
+        "merkleRootSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "chainHeadSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "auditId",
+        "label",
+        "trustPolicy",
+        "sourceALriPct",
+        "sourceBLriPct",
+        "consolidatedLriPct",
+        "masterRecordCount",
+        "conflictsResolved",
+        "merkleRootSha256",
+        "chainHeadSha256",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -549,6 +639,10 @@
     "/reynax_workspaces/{workspaceId}/governance_records/{recordId}": {
       "schema": { "$ref": "#/entities/GovernanceBridgeRecord" },
       "description": "Registros verificables del puente de gobernanza normativa DIAN/RUMCO/ANM, GitBook y propiedad intelectual."
+    },
+    "/reynax_workspaces/{workspaceId}/strategic_audits/{auditId}": {
+      "schema": { "$ref": "#/entities/StrategicAuditRecord" },
+      "description": "Instantáneas consolidadas del JSON Maestro y reconciliación LRI de Auditoría Estratégica."
     }
   }
 }

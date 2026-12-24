@@ -107,6 +107,9 @@ import { LuminaXBioQuantumMatrixCore } from './components/LuminaXBioQuantumMatri
 import { LuminaCriptoFinanzasSoberanas2026 } from './components/LuminaCriptoFinanzasSoberanas2026';
 import { LuminaBioLLMHybridFinEngine } from './components/LuminaBioLLMHybridFinEngine';
 import { LumiaGovernanceBridge } from './components/LumiaGovernanceBridge';
+import { LuminaxAuditoriaEstrategica } from './components/LuminaxAuditoriaEstrategica';
+import { WasmSanitizerCardPanel } from './components/WasmSanitizerCardPanel';
+import { sanitizeTextWithWasm } from './lib/wasmPayloadSanitizer';
 import { SilpSovereignSystem } from './components/SilpSovereignSystem';
 import { LuminaxResilientGatewaySentinel } from './components/LuminaxResilientGatewaySentinel';
 import { LuminaAlphaAegisGrid } from './components/LuminaAlphaAegisGrid';
@@ -3345,6 +3348,33 @@ const LUMIA_GOVERNANCE_BRIDGE_RECIPE: TechRecipe = {
   ]
 };
 
+const LUMINAX_AUDITORIA_ESTRATEGICA_RECIPE: TechRecipe = {
+  projectName: "Luminax Auditoria Estratégica",
+  tagline: "Sincronización de expedientes y normalización documental mediante validación algorítmica de alto rigor.",
+  stack: {
+    frontend: "React con TanStack Query para monitoreo de estados",
+    backend: "Node.js con NestJS y procesamiento asíncrono mediante BullMQ",
+    database: "MongoDB para el almacenamiento del JSON maestro flexible (instantáneas persistidas en Cloud Firestore en este workspace)",
+    auth: "Auth0 con RBAC para auditoría de acceso",
+    deployment: "Kubernetes en clúster multiregión con CI/CD de alta disponibilidad"
+  },
+  features: [
+    "Normalización de esquemas JSON a partir de fuentes heterogéneas",
+    "Resolución de discrepancias mediante algoritmos de lógica difusa",
+    "Auditoría técnica de estados LRI (79.4% vs 93.1%)",
+    "Generación de base documental coherente lista para auditoría externa",
+    "Trazabilidad completa de registros mediante logs inmutables"
+  ],
+  architecture: "Arquitectura orientada a eventos con desacoplamiento entre el validador de datos y la capa de persistencia, empleando un motor de reglas de negocio para resolver conflictos de integridad documental.",
+  steps: [
+    "Ingesta y parseo de los dos expedientes existentes a formato JSON estandarizado",
+    "Ejecución del motor de comparación para identificar brechas en los índices LRI",
+    "Normalización de los estados de registros aplicando una jerarquía de confianza",
+    "Validación cruzada mediante el motor de reglas de negocio para unificar registros",
+    "Generación del JSON Maestro consolidado bajo criterios de integridad auditora"
+  ]
+};
+
 const LUMINAX_RISCV_TELEMETRY_CONTROLLER_RECIPE: TechRecipe = {
   projectName: "Luminax RISC-V Telemetry Controller",
   tagline: "Arquitectura de monitoreo ético de alto rendimiento para el ecosistema Reinax OS",
@@ -3511,28 +3541,28 @@ const NEUROSHIELD_NEXUS: TechRecipe = {
 
 const LUMINAOFSOL_BLOCKCHAIN_NETWORK: TechRecipe = {
   projectName: "LuminaOfSol Blockchain Network",
-  tagline: "The Immutable Void: Stealth-First Sovereign Data Architecture",
+  tagline: "Borrador arquitectónico y prototipo de interfaz en revisión técnica (sin programa Solana ni circuitos ZK en este repositorio).",
   stack: {
-    frontend: "Rust-Wasm Stealth UI con renderizado criptográfico en memoria efímera",
-    backend: "Zero-Knowledge Proof Node Cluster con contratos inmutables en Rust",
-    database: "Encrypted Distributed Ledger with Ephemeral Data Shards volátiles",
-    auth: "Biometric Multi-Factor Sovereign Identity basada en ZKP sin persistencia",
-    deployment: "Self-Hosting Decentralized Dark Nodes en enclaves SEV/SGX y enrutamiento ciego"
+    frontend: "React + TypeScript (UI prototipo) con saneamiento de payloads WebAssembly 1.0 nativo (no es raíz de confianza)",
+    backend: "Inspección de solo lectura vía Solana Mainnet-Beta JSON-RPC; sin programa Rust/Anchor (.rs) en el repositorio",
+    database: "Diseño pendiente de matriz de persistencia (estado público vs. ciphertext off-chain vs. claves y borrado criptográfico)",
+    auth: "Especificación pendiente (autenticación estándar Ed25519 + X25519 + HKDF + AEAD; sin criptografía propia)",
+    deployment: "Pendiente de dirección de programa Solana o repositorio de cadena propia, autoridad de upgrade y evidencia on-chain"
   },
   features: [
-    "Zero-Knowledge Algorithm Masking: Ofuscación algorítmica para impedir el reconocimiento de patrones por modelos de IA",
-    "On-Demand Visibility Protocols: Modos dinámicos de manifestación selectiva o vacío absoluto (Null-Visibility)",
-    "Automated Data Vanishing for Unauthorized Nodes: Autodestrucción instantánea de shards ante conexiones no autorizadas",
-    "Sovereign Authorization Gatekeeper: Validación de derechos de acceso mediante biometría descentralizada sin almacenar identidades",
-    "Immutable Audit Trail with Stealth Encryption: Trazabilidad sellada poscuántica con visibilidad nula a observadores externos"
+    "Revisión técnica activa: separación explícita entre arquitectura sobre Solana vs. cadena propia independiente",
+    "Inspector real de solo lectura en Solana Mainnet-Beta (cuenta/ejecutable/owner/slot/firma) mediante JSON-RPC",
+    "Inventario real de capacidades verificadas en el repo (Wasm 1.0 sanitizer, SHA-256/Merkle, Firestore ABAC)",
+    "Ephemeral Data Shards y Stealth-Mirror marcados como nombres de diseño sin especificación criptográfica verificada",
+    "Checklist de auditoría para adjuntar program ID, tx de inicialización, esquemas de cuentas, circuitos ZK y logs"
   ],
-  architecture: "Private Distributed Ledger utilizing a dynamic 'Stealth-Mirror' mechanism where nodes only manifest data upon verified cryptographic handshake, otherwise maintaining a total state of null-visibility to external observers or AI scrapers.",
+  architecture: "En revisión arquitectónica: este repositorio no contiene contratos Rust/Solana (*.rs, Anchor.toml, Cargo.toml) ni circuitos ZK (*.circom, *.zkey, vkey). Hasta definir si se construye como programa sobre Solana o como cadena derivada propia, solo la inspección RPC de solo lectura y el saneamiento WebAssembly están implementados.",
   steps: [
-    "Implementation of the Stealth-Mirror handshake protocol for node discovery",
-    "Development of the Algorithmic Obfuscation Layer to prevent pattern recognition",
-    "Integration of the Sovereign Access Control module for real-time authorization",
-    "Deployment of the Ephemeral Sharding engine for zero-footprint data persistence",
-    "Configuration of the hardened network exit nodes for absolute privacy"
+    "Definir arquitectura real: programa/protocolo sobre Solana vs. cadena propia con validadores y consenso independientes",
+    "Publicar dirección de programa (o tx de inicialización/slot), código fuente y estado de autoridad de upgrade",
+    "Especificar separación de datos públicos, metadatos RPC, ciphertext off-chain, claves y borrado criptográfico",
+    "Sustituir 'Stealth-Mirror' por protocolo estándar (Ed25519, X25519, HKDF, AEAD, nonces, rotación y revocación)",
+    "Documentar sistema de pruebas ZK, circuitos, verification key, límites de recursos y rechazo de estados obsoletos"
   ]
 };
 
@@ -5306,6 +5336,7 @@ const ALL_PRESET_RECIPES: TechRecipe[] = [
   LUMINA_CRIPTO_FINANZAS_2026,
   BIOLLM_HIBRID_FIN,
   LUMIA_GOVERNANCE_BRIDGE_RECIPE,
+  LUMINAX_AUDITORIA_ESTRATEGICA_RECIPE,
   SILP_SOVEREIGN_SYSTEM,
   LUMINAX_RESILIENT_GATEWAY_SENTINEL,
   LUMINA_ALPHA_AEGIS_GRID,
@@ -5459,7 +5490,7 @@ const getPromptQuality = (prompt: string) => {
 export default function App() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [recipe, setRecipe] = useState<TechRecipe | null>(LUMIA_GOVERNANCE_BRIDGE_RECIPE);
+  const [recipe, setRecipe] = useState<TechRecipe | null>(LUMINAX_AUDITORIA_ESTRATEGICA_RECIPE);
   const [error, setError] = useState<string | null>(null);
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubData, setGithubData] = useState<{ targetRepo: GitHubRepo, otherRepos: GitHubRepo[] } | null>(null);
@@ -5745,10 +5776,18 @@ ${recipe.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}
     }, 50);
     
     try {
+      const wasmCheck = sanitizeTextWithWasm(input, { stripAngleBrackets: true });
+      const cleanPrompt = wasmCheck.sanitized.trim();
+      if (!cleanPrompt) {
+        throw new Error("El prompt quedó vacío tras el saneamiento Wasm.");
+      }
+      if (wasmCheck.bytesRemoved > 0) {
+        setInput(cleanPrompt);
+      }
       const response = await fetch("/api/generate-recipe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: input }),
+        body: JSON.stringify({ prompt: cleanPrompt }),
       });
       
       const data = await safeParseJson(response);
@@ -5991,6 +6030,21 @@ ${recipe.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}
           >
             <Shield className="w-3.5 h-3.5 text-sky-400" />
             <span className="font-mono font-bold uppercase tracking-wider text-sky-200">Governance Bridge</span>
+          </button>
+
+          {/* Quick Access: Luminax Auditoria Estratégica */}
+          <button
+            onClick={() => setRecipe(LUMINAX_AUDITORIA_ESTRATEGICA_RECIPE)}
+            className={cn(
+              "flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold tracking-wide transition-all cursor-pointer",
+              recipe?.projectName.includes("Luminax Auditoria Estratégica")
+                ? "bg-amber-500/30 border-amber-400 text-amber-100 ring-1 ring-amber-400/70"
+                : "bg-slate-900/70 hover:bg-slate-800/80 border-slate-600/60 text-slate-200 hover:text-white"
+            )}
+            title="Luminax Auditoria Estratégica: Normalización JSON, Lógica Difusa, LRI 79.4% vs 93.1% y JSON Maestro"
+          >
+            <FileText className="w-3.5 h-3.5 text-amber-400" />
+            <span className="font-mono font-bold uppercase tracking-wider text-amber-200">Auditoria Estratégica</span>
           </button>
 
           {/* Quick Access: Ecosistema Luminaofsol: Oraculo RWA Cuantico y Bunker de Claridad Etica */}
@@ -7668,6 +7722,11 @@ ${recipe.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}
                 <LumiaGovernanceBridge />
               </div>
             )}
+            {recipe.projectName.includes("Luminax Auditoria Estratégica") && (
+              <div className="w-full mb-8">
+                <LuminaxAuditoriaEstrategica />
+              </div>
+            )}
             {(recipe.projectName.includes("LuminaX Bio-Quantum Matrix Core") || recipe.projectName.includes("Bio-Quantum Matrix") || recipe.projectName.includes("tolerancia a fallos y optimización de latencia")) && (
               <div className="w-full mb-8">
                 <LuminaXBioQuantumMatrixCore />
@@ -8040,6 +8099,9 @@ ${recipe.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}
 
                   {/* Status Indicator for roles/orgpolicy.policyAdmin on Container Folder */}
                   <OrgPolicyAdminStatusIndicator recipe={recipe} />
+
+                  {/* Focused Wasm Payload Sanitization Middleware Control */}
+                  <WasmSanitizerCardPanel />
                 </div>
 
                 <div className="titanium-gradient text-white p-8 rounded-[32px] shadow-2xl border border-white/15 relative overflow-hidden">

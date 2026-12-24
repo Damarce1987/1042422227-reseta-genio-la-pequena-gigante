@@ -469,47 +469,67 @@ export async function inspectSolanaMainnetEntity(input: string) {
   }
   const rpcEndpoint = 'https://api.mainnet-beta.solana.com';
 
-  // Solana signatures are typically 87-88 base58 chars; public keys are 32-44 base58 chars
   const isSignature = clean.length >= 64;
-  const method = isSignature ? 'getSignatureStatuses' : 'getBalance';
-  const params = isSignature ? [[clean], { searchTransactionHistory: true }] : [clean];
 
   const t0 = Date.now();
-  const res = await fetch(rpcEndpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    signal: AbortSignal.timeout(6000)
-  });
-  const latencyMs = Date.now() - t0;
-  if (!res.ok) throw new Error(`Solana Mainnet RPC respondió HTTP ${res.status}`);
-  const data = (await res.json()) as { result?: any; error?: { message?: string } };
-  if (data.error) throw new Error(data.error.message || 'Error en consulta Solana Mainnet');
+  const callRpc = async (method: string, params: unknown[]) => {
+    const r = await fetch(rpcEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!r.ok) throw new Error(`Solana Mainnet RPC respondió HTTP ${r.status}`);
+    const json = (await r.json()) as { result?: any; error?: { message?: string } };
+    if (json.error) throw new Error(json.error.message || 'Error en consulta Solana Mainnet');
+    return json.result;
+  };
 
   if (isSignature) {
-    const statusObj = data.result?.value?.[0] ?? null;
+    const result = await callRpc('getSignatureStatuses', [[clean], { searchTransactionHistory: true }]);
+    const latencyMs = Date.now() - t0;
+    const statusObj = result?.value?.[0] ?? null;
     return {
       queryType: 'TRANSACTION_SIGNATURE' as const,
       target: clean,
       explorerUrl: `https://solscan.io/tx/${encodeURIComponent(clean)}`,
       foundOnChain: Boolean(statusObj),
       confirmationStatus: statusObj?.confirmationStatus ?? null,
-      slot: statusObj?.slot ?? data.result?.context?.slot ?? null,
+      slot: statusObj?.slot ?? result?.context?.slot ?? null,
       err: statusObj?.err ?? null,
       latencyMs,
       checkedAt: new Date().toISOString()
     };
   }
 
-  const lamports = typeof data.result?.value === 'number' ? data.result.value : null;
+  const [balanceResult, accountInfoResult] = await Promise.all([
+    callRpc('getBalance', [clean]),
+    callRpc('getAccountInfo', [clean, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }])
+  ]);
+  const latencyMs = Date.now() - t0;
+
+  const lamports = typeof balanceResult?.value === 'number' ? balanceResult.value : null;
+  const accountVal = accountInfoResult?.value ?? null;
+  const isExecutable = Boolean(accountVal?.executable);
+  const ownerProgram = typeof accountVal?.owner === 'string' ? accountVal.owner : null;
+  const dataSpaceBytes =
+    typeof accountVal?.space === 'number'
+      ? accountVal.space
+      : Array.isArray(accountVal?.data) && typeof accountVal.data[0] === 'string'
+        ? Math.floor((accountVal.data[0].length * 3) / 4)
+        : null;
+
   return {
     queryType: 'ACCOUNT_ADDRESS' as const,
     target: clean,
     explorerUrl: `https://solscan.io/account/${encodeURIComponent(clean)}`,
-    foundOnChain: lamports !== null,
+    foundOnChain: accountVal !== null || (lamports !== null && lamports > 0),
     lamports,
     solBalance: lamports !== null ? Math.round((lamports / 1e9) * 1_000_000) / 1_000_000 : null,
-    slot: data.result?.context?.slot ?? null,
+    executable: accountVal !== null ? isExecutable : null,
+    ownerProgram,
+    dataSpaceBytes,
+    slot: accountInfoResult?.context?.slot ?? balanceResult?.context?.slot ?? null,
     latencyMs,
     checkedAt: new Date().toISOString()
   };

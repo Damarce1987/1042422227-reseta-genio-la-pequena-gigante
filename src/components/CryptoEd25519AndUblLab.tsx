@@ -57,6 +57,7 @@ interface Ed25519SignResult {
   message: string;
   messageSha256: string;
   publicKeyRawHex: string;
+  publicKeyBase58: string;
   publicKeyBytes: number;
   publicKeyPem: string;
   signatureHex: string;
@@ -158,6 +159,19 @@ export const CryptoEd25519AndUblLab: React.FC = () => {
   const [contractErr, setContractErr] = useState<string | null>(null);
   const [contractResult, setContractResult] = useState<ContractInspectResult | null>(null);
 
+  // Live Solana Mainnet-Beta check for Ed25519 Base58 public keys
+  const [solanaCheckLoading, setSolanaCheckLoading] = useState(false);
+  const [solanaCheckErr, setSolanaCheckErr] = useState<string | null>(null);
+  const [solanaCheckResult, setSolanaCheckResult] = useState<{
+    target: string;
+    foundOnChain: boolean;
+    executable?: boolean | null;
+    ownerProgram?: string | null;
+    solBalance?: number | null;
+    slot: number | null;
+    explorerUrl: string;
+  } | null>(null);
+
   useEffect(() => {
     fetch('/api/crypto-lab/overview')
       .then(async res => {
@@ -182,12 +196,14 @@ export const CryptoEd25519AndUblLab: React.FC = () => {
       const data = await res.json();
       if (!res.ok || !data?.success) throw new Error(data?.error || 'Error generando firma Ed25519.');
       setSignResult(data.result as Ed25519SignResult);
-      // Pre-fill external verifier so user can immediately test altering 1 char
+      // Pre-fill external verifier with Solana Base58 format so user can test altering 1 char or querying Mainnet
       setExtMessage(data.result.message);
-      setExtPubKey(data.result.publicKeyRawHex);
+      setExtPubKey(data.result.publicKeyBase58);
       setExtSig(data.result.signatureHex);
       setExtResult(null);
       setExtErr(null);
+      setSolanaCheckResult(null);
+      setSolanaCheckErr(null);
     } catch (err) {
       setSignErr(err instanceof Error ? err.message : 'Error ejecutando prueba Ed25519.');
     } finally {
@@ -216,11 +232,37 @@ export const CryptoEd25519AndUblLab: React.FC = () => {
     }
   };
 
+  const handleCheckOnSolana = async (addressRaw: string) => {
+    const target = addressRaw.trim();
+    if (!target) {
+      setSolanaCheckErr('Ingresa una clave pública Ed25519 en Base58 (dirección Solana).');
+      return;
+    }
+    setSolanaCheckLoading(true);
+    setSolanaCheckErr(null);
+    setSolanaCheckResult(null);
+    try {
+      const res = await fetch('/api/verifiable-audit/solana/inspect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Error consultando Solana Mainnet-Beta.');
+      setSolanaCheckResult(data.result);
+    } catch (err) {
+      setSolanaCheckErr(err instanceof Error ? err.message : 'No fue posible consultar Solana Mainnet-Beta.');
+    } finally {
+      setSolanaCheckLoading(false);
+    }
+  };
+
   const handleXmlFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 260_000) {
       setXmlErr('El archivo XML excede 260 KB.');
+      e.target.value = '';
       return;
     }
     const reader = new FileReader();
@@ -229,6 +271,8 @@ export const CryptoEd25519AndUblLab: React.FC = () => {
       setXmlErr(null);
     };
     reader.readAsText(file, 'utf-8');
+    // Allow re-uploading the same file after editing
+    e.target.value = '';
   };
 
   const handleValidateXml = async (e: React.FormEvent) => {
@@ -435,8 +479,16 @@ export const CryptoEd25519AndUblLab: React.FC = () => {
                     </span>
                   </div>
                   <div>
+                    <div className="text-zinc-500">Dirección Solana (Base58, 32 bytes Ed25519):</div>
+                    <div className="text-emerald-300 break-all bg-black/60 p-2 rounded border border-emerald-500/20">{signResult.publicKeyBase58}</div>
+                  </div>
+                  <div>
                     <div className="text-zinc-500">Clave pública (32 bytes hex):</div>
                     <div className="text-zinc-200 break-all bg-black/60 p-2 rounded border border-white/5">{signResult.publicKeyRawHex}</div>
+                  </div>
+                  <div>
+                    <div className="text-zinc-500">SHA-256 del mensaje:</div>
+                    <div className="text-zinc-300 break-all bg-black/60 p-2 rounded border border-white/5">{signResult.messageSha256}</div>
                   </div>
                   <div>
                     <div className="text-zinc-500">Firma Ed25519 (64 bytes hex):</div>
@@ -463,7 +515,7 @@ export const CryptoEd25519AndUblLab: React.FC = () => {
                 type="text"
                 value={extPubKey}
                 onChange={e => setExtPubKey(e.target.value)}
-                placeholder="Clave pública Ed25519 (64 chars hex o PEM)"
+                placeholder="Clave pública Ed25519 (Base58 Solana, 64 hex o PEM)"
                 className="w-full px-3 py-2 rounded-lg bg-black border border-white/15 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-300"
               />
               <input
@@ -473,13 +525,26 @@ export const CryptoEd25519AndUblLab: React.FC = () => {
                 placeholder="Firma Ed25519 (128 chars hex o Base64)"
                 className="w-full px-3 py-2 rounded-lg bg-black border border-white/15 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-300"
               />
-              <button
-                type="submit"
-                disabled={extLoading}
-                className="px-4 py-2 rounded-lg border border-white/20 hover:bg-white/10 text-white font-bold cursor-pointer disabled:opacity-50"
-              >
-                {extLoading ? 'Verificando...' : 'Verificar firma con node:crypto'}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={extLoading}
+                  className="px-4 py-2 rounded-lg border border-white/20 hover:bg-white/10 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {extLoading ? 'Verificando...' : 'Verificar firma con node:crypto'}
+                </button>
+                <button
+                  type="button"
+                  disabled={solanaCheckLoading || !extPubKey.trim()}
+                  onClick={() => handleCheckOnSolana(extPubKey)}
+                  className="px-3 py-2 rounded-lg border border-emerald-500/30 hover:bg-emerald-500/10 text-emerald-300 font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {solanaCheckLoading ? 'Consultando...' : 'Consultar en Solana Mainnet'}
+                </button>
+              </div>
+              <p className="text-[10px] text-zinc-500">
+                Nota: LuminaOfSol no tiene cadena/validadores propios desplegados en este repositorio; la consulta RPC va directo a api.mainnet-beta.solana.com.
+              </p>
 
               {extErr && <div className="text-rose-300 text-[11px]">{extErr}</div>}
               {extResult && (
@@ -497,6 +562,31 @@ export const CryptoEd25519AndUblLab: React.FC = () => {
                       ? 'FIRMA ED25519 VÁLIDA — coincide matemáticamente con mensaje y clave pública.'
                       : 'FIRMA ED25519 INVÁLIDA — el mensaje, la clave o la firma no coinciden.'}
                   </span>
+                </div>
+              )}
+              {solanaCheckErr && <div className="text-rose-300 text-[11px]">{solanaCheckErr}</div>}
+              {solanaCheckResult && (
+                <div className="p-3 rounded-lg border border-white/10 bg-black/60 space-y-1 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={solanaCheckResult.foundOnChain ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                      {solanaCheckResult.foundOnChain ? 'ENCONTRADA EN SOLANA MAINNET' : 'NO EXISTE ON-CHAIN (clave local/sin fondos)'}
+                    </span>
+                    <a
+                      href={solanaCheckResult.explorerUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-zinc-300 hover:text-white underline flex items-center gap-1"
+                    >
+                      <span>Solscan</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                  <div className="text-zinc-400 tabular-nums">
+                    Slot: {solanaCheckResult.slot ?? '—'} · Ejecutable: {solanaCheckResult.executable ? 'Sí (programa)' : 'No'} · Balance: {solanaCheckResult.solBalance ?? 0} SOL
+                  </div>
+                  {solanaCheckResult.ownerProgram && (
+                    <div className="text-zinc-500 break-all">Owner: {solanaCheckResult.ownerProgram}</div>
+                  )}
                 </div>
               )}
             </form>
@@ -616,6 +706,7 @@ export const CryptoEd25519AndUblLab: React.FC = () => {
                       </span>
                     </div>
                     <div className="break-all text-zinc-300">{xmlResult.cufeRecalculation.computedSha384}</div>
+                    <div className="text-[10px] text-zinc-500 leading-relaxed">{xmlResult.cufeRecalculation.formulaNote}</div>
                   </div>
                 )}
               </div>

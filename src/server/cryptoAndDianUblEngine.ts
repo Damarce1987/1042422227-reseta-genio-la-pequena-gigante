@@ -108,6 +108,44 @@ export function getCryptoLabOverview() {
   };
 }
 
+// Standard Bitcoin/Solana Base58 alphabet (no external dependency)
+const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+function encodeBase58(buf: Buffer): string {
+  if (buf.length === 0) return '';
+  let num = BigInt('0x' + buf.toString('hex'));
+  let out = '';
+  while (num > 0n) {
+    const rem = Number(num % 58n);
+    num /= 58n;
+    out = BASE58_ALPHABET[rem] + out;
+  }
+  for (let i = 0; i < buf.length && buf[i] === 0; i++) {
+    out = '1' + out;
+  }
+  return out;
+}
+
+function decodeBase58(str: string): Buffer | null {
+  const clean = str.trim();
+  if (!clean || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(clean)) return null;
+  let num = 0n;
+  for (const ch of clean) {
+    const idx = BASE58_ALPHABET.indexOf(ch);
+    if (idx < 0) return null;
+    num = num * 58n + BigInt(idx);
+  }
+  let hex = num === 0n ? '' : num.toString(16);
+  if (hex.length % 2 === 1) hex = '0' + hex;
+  let leadingZeros = 0;
+  for (let i = 0; i < clean.length && clean[i] === '1'; i++) {
+    leadingZeros++;
+  }
+  const zeroBytes = Buffer.alloc(leadingZeros, 0);
+  const body = hex ? Buffer.from(hex, 'hex') : Buffer.alloc(0);
+  return Buffer.concat([zeroBytes, body]);
+}
+
 // Ephemeral in-memory Ed25519 signing + verification + tamper test
 export function signAndVerifyEd25519Demo(messageRaw: string) {
   const message = String(messageRaw ?? '');
@@ -121,7 +159,9 @@ export function signAndVerifyEd25519Demo(messageRaw: string) {
 
   // Extract raw 32-byte Ed25519 public key from SPKI DER (last 32 bytes for standard RFC 8410 Ed25519 SPKI)
   const spkiDer = publicKey.export({ type: 'spki', format: 'der' });
-  const rawPubKeyHex = spkiDer.subarray(spkiDer.length - 32).toString('hex');
+  const rawPubKeyBuf = spkiDer.subarray(spkiDer.length - 32);
+  const rawPubKeyHex = rawPubKeyBuf.toString('hex');
+  const publicKeyBase58 = encodeBase58(rawPubKeyBuf);
   const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
 
   // Verify original message (must be true)
@@ -138,6 +178,7 @@ export function signAndVerifyEd25519Demo(messageRaw: string) {
     message,
     messageSha256: crypto.createHash('sha256').update(msgBuf).digest('hex'),
     publicKeyRawHex: rawPubKeyHex,
+    publicKeyBase58,
     publicKeyBytes: 32,
     publicKeyPem,
     signatureHex: signature.toString('hex'),
@@ -155,7 +196,7 @@ const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
 function parseEd25519PublicKey(input: string): crypto.KeyObject {
   const clean = String(input || '').trim();
-  if (!clean) throw new Error('Ingresa una clave pública Ed25519 en hexadecimal (64 chars) o PEM.');
+  if (!clean) throw new Error('Ingresa una clave pública Ed25519 en Base58 (Solana), hexadecimal (64 chars) o PEM.');
   if (clean.includes('BEGIN PUBLIC KEY')) {
     const key = crypto.createPublicKey(clean);
     if (key.asymmetricKeyType !== 'ed25519') {
@@ -164,11 +205,16 @@ function parseEd25519PublicKey(input: string): crypto.KeyObject {
     return key;
   }
   const hex = clean.replace(/^0x/i, '').replace(/\s+/g, '');
-  if (!/^[a-fA-F0-9]{64}$/.test(hex)) {
-    throw new Error('La clave pública Ed25519 cruda debe tener exactamente 32 bytes (64 caracteres hexadecimales) o formato PEM.');
+  if (/^[a-fA-F0-9]{64}$/.test(hex)) {
+    const spkiDer = Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(hex, 'hex')]);
+    return crypto.createPublicKey({ key: spkiDer, format: 'der', type: 'spki' });
   }
-  const spkiDer = Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(hex, 'hex')]);
-  return crypto.createPublicKey({ key: spkiDer, format: 'der', type: 'spki' });
+  const b58 = decodeBase58(clean);
+  if (b58 && b58.length === 32) {
+    const spkiDer = Buffer.concat([ED25519_SPKI_PREFIX, b58]);
+    return crypto.createPublicKey({ key: spkiDer, format: 'der', type: 'spki' });
+  }
+  throw new Error('La clave pública Ed25519 debe ser Base58 de Solana (32 bytes), hexadecimal (64 chars) o PEM.');
 }
 
 function parseEd25519Signature(input: string): Buffer {
@@ -265,16 +311,19 @@ export function validateDianUblXml(input: DianUblValidationInput) {
   const rootMatch = /<(?:[a-zA-Z0-9_-]+:)?(Invoice|CreditNote|DebitNote|AttachedDocument)\b/.exec(rawXml);
   const rootElement = rootMatch ? rootMatch[1] : null;
 
-  const ublVersion = extractTagValue(rawXml, 'UBLVersionID');
-  const customizationId = extractTagValue(rawXml, 'CustomizationID');
-  const profileId = extractTagValue(rawXml, 'ProfileID');
-  const profileExecutionId = extractTagValue(rawXml, 'ProfileExecutionID');
-  const invoiceId = extractTagValue(rawXml, 'ID');
-  const cufeUuid = extractTagValue(rawXml, 'UUID');
-  const issueDate = extractTagValue(rawXml, 'IssueDate');
-  const issueTime = extractTagValue(rawXml, 'IssueTime');
-  const invoiceTypeCode = extractTagValue(rawXml, 'InvoiceTypeCode');
-  const currency = extractTagValue(rawXml, 'DocumentCurrencyCode');
+  // Strip ext:UBLExtensions only when reading top-level invoice metadata so signature/extension IDs do not shadow document ID
+  const docBodyXml = rawXml.replace(/<(?:[a-zA-Z0-9_-]+:)?UBLExtensions\b[\s\S]*?<\/(?:[a-zA-Z0-9_-]+:)?UBLExtensions>/gi, '');
+
+  const ublVersion = extractTagValue(docBodyXml, 'UBLVersionID');
+  const customizationId = extractTagValue(docBodyXml, 'CustomizationID');
+  const profileId = extractTagValue(docBodyXml, 'ProfileID');
+  const profileExecutionId = extractTagValue(docBodyXml, 'ProfileExecutionID');
+  const invoiceId = extractTagValue(docBodyXml, 'ID');
+  const cufeUuid = extractTagValue(docBodyXml, 'UUID');
+  const issueDate = extractTagValue(docBodyXml, 'IssueDate');
+  const issueTime = extractTagValue(docBodyXml, 'IssueTime');
+  const invoiceTypeCode = extractTagValue(docBodyXml, 'InvoiceTypeCode');
+  const currency = extractTagValue(docBodyXml, 'DocumentCurrencyCode');
 
   const supplierSection = extractSection(rawXml, 'AccountingSupplierParty');
   const customerSection = extractSection(rawXml, 'AccountingCustomerParty');

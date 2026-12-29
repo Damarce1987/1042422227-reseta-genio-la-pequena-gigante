@@ -84,6 +84,12 @@ import {
   inspectContractSnippet
 } from "./src/server/cryptoAndDianUblEngine.js";
 import {
+  analyzeHttpHeadersEphemeral,
+  inspectHostIntegrity,
+  probeLocalDevPorts,
+  getLocalStackConfigBundle
+} from "./src/server/localhostDiagnosticEngine.js";
+import {
   isWasmSanitizerNative,
   sanitizePayloadDeepWithWasm,
   sanitizeTextWithWasm
@@ -8769,6 +8775,68 @@ async function startServer() {
         error: err instanceof Error ? err.message : "Error analizando fragmento de contrato."
       });
     }
+  });
+
+  // Luminax Localhost Diagnostic Engine (Zero-retention header mirror, host typo & DNS check, loopback-only port mapper)
+  app.get("/api/localhost-diag/mirror-self", async (req, res) => {
+    try {
+      const headerLines: string[] = [`${req.method} ${req.originalUrl} HTTP/${req.httpVersion || "1.1"}`];
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (v === undefined) continue;
+        const val = Array.isArray(v) ? v.join(", ") : String(v);
+        headerLines.push(`${k}: ${val}`);
+      }
+      const report = await analyzeHttpHeadersEphemeral(headerLines.join("\n"));
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ success: true, report });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Error procesando espejo de cabeceras."
+      });
+    }
+  });
+
+  app.post("/api/localhost-diag/analyze-headers", async (req, res) => {
+    try {
+      const rawHeaders = typeof req.body?.rawHeaders === "string" ? req.body.rawHeaders : "";
+      const report = await analyzeHttpHeadersEphemeral(rawHeaders);
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ success: true, report });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Error analizando cabeceras HTTP."
+      });
+    }
+  });
+
+  app.post("/api/localhost-diag/check-host", async (req, res) => {
+    try {
+      const host = typeof req.body?.host === "string" ? req.body.host : "";
+      const report = await inspectHostIntegrity(host);
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ success: true, report });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Error validando integridad del host."
+      });
+    }
+  });
+
+  app.get("/api/localhost-diag/ports", async (_req, res) => {
+    try {
+      const result = await probeLocalDevPorts();
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ success: true, result });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Error mapeando puertos de desarrollo locales."
+      });
+    }
+  });
+
+  app.get("/api/localhost-diag/stack-configs", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ success: true, bundle: getLocalStackConfigBundle() });
   });
 
   // Explicit JSON 404 & error guards for /api/* so Vite SPA fallback never serves HTML <!doctype>

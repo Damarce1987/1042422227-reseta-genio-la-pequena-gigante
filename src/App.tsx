@@ -108,6 +108,7 @@ import { LuminaCriptoFinanzasSoberanas2026 } from './components/LuminaCriptoFina
 import { LuminaBioLLMHybridFinEngine } from './components/LuminaBioLLMHybridFinEngine';
 import { LumiaGovernanceBridge } from './components/LumiaGovernanceBridge';
 import { LuminaxAuditoriaEstrategica } from './components/LuminaxAuditoriaEstrategica';
+import { LuminaxLocalhostDiagnostic } from './components/LuminaxLocalhostDiagnostic';
 import { WasmSanitizerCardPanel } from './components/WasmSanitizerCardPanel';
 import { sanitizeTextWithWasm } from './lib/wasmPayloadSanitizer';
 import { SilpSovereignSystem } from './components/SilpSovereignSystem';
@@ -3375,6 +3376,33 @@ const LUMINAX_AUDITORIA_ESTRATEGICA_RECIPE: TechRecipe = {
   ]
 };
 
+const LUMINAX_LOCALHOST_DIAGNOSTIC_RECIPE: TechRecipe = {
+  projectName: "Luminax Localhost Diagnostic Engine",
+  tagline: "Ecosistema de diagnóstico y estructuración para entornos de desarrollo local resilientes.",
+  stack: {
+    frontend: "React + Vite + Tailwind CSS en este workspace (plantilla Next.js incluida para uso local)",
+    backend: "Node.js + Express con dns/promises y sondeo loopback seguro (plantilla Fastify incluida)",
+    database: "Sin persistencia en servidor (plantilla Redis --save \"\" --appendonly no para RAM volátil)",
+    auth: "OAuth2 / OIDC especificado para despliegues propios; redacción automática de Cookie/Authorization",
+    deployment: "Plantillas Docker Compose + Nginx strict localhost (puertos 3000, 8080, 1947)"
+  },
+  features: [
+    "Análisis de cabeceras HTTP en tiempo real en memoria volátil (Cache-Control: no-store)",
+    "Detección de errores de escritura y resolución DNS local (ej. locallhost.com vs. localhost:3000)",
+    "Filtro de privacidad ética (Mirroring): redacción inmediata de cookies, tokens e IPs externas",
+    "Gestión de flujos sin persistencia del historial ni escrituras en Firestore o disco",
+    "Mapeo en 127.0.0.1 de puertos de desarrollo preautorizados (3000, 8080, 1947, 5173, 8000)"
+  ],
+  architecture: "Procesamiento efímero basado en eventos donde cada bloque de cabeceras se normaliza y enmascara en RAM sin almacenar registros personales, acompañado de un verificador de host/DNS y plantillas Docker/Nginx/Redis para replicar el stack en local.",
+  steps: [
+    "Normalización de la entrada mediante parser de cabeceras HTTP en RAM",
+    "Validación de la integridad del host (distancia Levenshtein + dns.lookup) contra errores en localhost",
+    "Filtrado de datos sensibles mediante redacción ética de cookies, tokens e IPs externas",
+    "Sondeo loopback de puertos 3000/8080/1947 y plantillas Docker/Nginx/Redis",
+    "Visualización del estado del sistema sin persistencia del historial del usuario"
+  ]
+};
+
 const LUMINAX_RISCV_TELEMETRY_CONTROLLER_RECIPE: TechRecipe = {
   projectName: "Luminax RISC-V Telemetry Controller",
   tagline: "Arquitectura de monitoreo ético de alto rendimiento para el ecosistema Reinax OS",
@@ -5337,6 +5365,7 @@ const ALL_PRESET_RECIPES: TechRecipe[] = [
   BIOLLM_HIBRID_FIN,
   LUMIA_GOVERNANCE_BRIDGE_RECIPE,
   LUMINAX_AUDITORIA_ESTRATEGICA_RECIPE,
+  LUMINAX_LOCALHOST_DIAGNOSTIC_RECIPE,
   SILP_SOVEREIGN_SYSTEM,
   LUMINAX_RESILIENT_GATEWAY_SENTINEL,
   LUMINA_ALPHA_AEGIS_GRID,
@@ -5490,7 +5519,7 @@ const getPromptQuality = (prompt: string) => {
 export default function App() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [recipe, setRecipe] = useState<TechRecipe | null>(LUMINAX_AUDITORIA_ESTRATEGICA_RECIPE);
+  const [recipe, setRecipe] = useState<TechRecipe | null>(LUMINAX_LOCALHOST_DIAGNOSTIC_RECIPE);
   const [error, setError] = useState<string | null>(null);
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubData, setGithubData] = useState<{ targetRepo: GitHubRepo, otherRepos: GitHubRepo[] } | null>(null);
@@ -7725,6 +7754,11 @@ ${recipe.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}
             {recipe.projectName.includes("Luminax Auditoria Estratégica") && (
               <div className="w-full mb-8">
                 <LuminaxAuditoriaEstrategica />
+              </div>
+            )}
+            {recipe.projectName.includes("Luminax Localhost Diagnostic Engine") && (
+              <div className="w-full mb-8">
+                <LuminaxLocalhostDiagnostic />
               </div>
             )}
             {(recipe.projectName.includes("LuminaX Bio-Quantum Matrix Core") || recipe.projectName.includes("Bio-Quantum Matrix") || recipe.projectName.includes("tolerancia a fallos y optimización de latencia")) && (

@@ -90,6 +90,12 @@ import {
   getLocalStackConfigBundle
 } from "./src/server/localhostDiagnosticEngine.js";
 import {
+  getOracleNexusBaselineSnapshot,
+  projectWgs84ToEpsg9377,
+  normalizeCustomCanonicalLeaf,
+  fetchColombiaSeismicFeed
+} from "./src/server/oracleNexusBaselineEngine.js";
+import {
   isWasmSanitizerNative,
   sanitizePayloadDeepWithWasm,
   sanitizeTextWithWasm
@@ -8837,6 +8843,69 @@ async function startServer() {
   app.get("/api/localhost-diag/stack-configs", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json({ success: true, bundle: getLocalStackConfigBundle() });
+  });
+
+  // LuminaX Oracle Nexus V1.0.1-baseline (SC-001..SC-004, Dual SHA-256/Keccak-256 Merkle, EPSG:9377, Live USGS Seismic, Conformity Audit)
+  app.get("/api/oracle-nexus/baseline", (_req, res) => {
+    try {
+      const snapshot = getOracleNexusBaselineSnapshot();
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ success: true, snapshot });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Error generando snapshot Oracle Nexus baseline."
+      });
+    }
+  });
+
+  app.post("/api/oracle-nexus/epsg9377/project", (req, res) => {
+    try {
+      const lat = Number(req.body?.lat);
+      const lon = Number(req.body?.lon);
+      const result = projectWgs84ToEpsg9377(lat, lon);
+      res.json({ success: true, result });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Error proyectando coordenadas a EPSG:9377."
+      });
+    }
+  });
+
+  app.post("/api/oracle-nexus/leaf/normalize", (req, res) => {
+    try {
+      const invariantId =
+        req.body?.invariantId === "SC-002" ||
+        req.body?.invariantId === "SC-003" ||
+        req.body?.invariantId === "SC-004"
+          ? req.body.invariantId
+          : "SC-002";
+      const depositId = typeof req.body?.depositId === "string" ? req.body.depositId : "";
+      const note = typeof req.body?.note === "string" ? req.body.note : undefined;
+      const lat = typeof req.body?.lat === "number" ? req.body.lat : undefined;
+      const lon = typeof req.body?.lon === "number" ? req.body.lon : undefined;
+      const result = normalizeCustomCanonicalLeaf({ invariantId, depositId, note, lat, lon });
+      res.json({ success: true, result });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Error normalizando hoja canónica."
+      });
+    }
+  });
+
+  app.get("/api/oracle-nexus/seismic/colombia", async (_req, res) => {
+    const feed = await fetchColombiaSeismicFeed();
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ success: true, feed });
+  });
+
+  app.get("/api/oracle-nexus/manifest/export", (_req, res) => {
+    const snapshot = getOracleNexusBaselineSnapshot();
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="luminax-oracle-nexus-v1.0.1-baseline.json"'
+    );
+    res.send(JSON.stringify(snapshot, null, 2));
   });
 
   // Explicit JSON 404 & error guards for /api/* so Vite SPA fallback never serves HTML <!doctype>

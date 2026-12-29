@@ -4002,28 +4002,29 @@ const LUMINA_NEXUS_CORE: TechRecipe = {
 
 const LUMINAX_ORACLE_NEXUS: TechRecipe = {
   projectName: "LuminaX Oracle Nexus",
-  tagline: "Sincronía industrial soberana entre el legado arqueológico y la precisión de la ingeniería cuántica.",
+  tagline: "ADN Funcional y Ecosistema de Ejecución para Minería y Activos Digitales Soberanos (V1.0.1-baseline).",
   stack: {
-    frontend: "React.js con Three.js para visualización 3D y WebGL",
-    backend: "FastAPI (Python) con bibliotecas de computación cuántica (Qiskit)",
-    database: "PostgreSQL con extensión PostGIS para datos geoespaciales y Vector DB (Milvus)",
-    auth: "Zero-Knowledge Proofs con Identity Provider soberano",
-    deployment: "Kubernetes en entornos de Edge Computing descentralizado"
+    frontend: "React 19, Vite 6 y Tailwind CSS (CesiumJS opcional en despliegue 3D externo)",
+    backend: "Node.js/Express, TypeScript, WebSocket y @noble/hashes (Keccak-256 + SHA-256)",
+    database: "Cloud Firestore (sistema-operativo-reynax) y modelado conceptual ScyllaDB",
+    auth: "Firebase Auth (jhoanacabana16@gmail.com) + validación NIT Mod-11 1042422227-1",
+    deployment: "Google Cloud Run / exportable con Manifiesto V1.0.1-baseline para GitBook, NotebookLM y GitHub"
   },
   features: [
-    "Motor de Simulación 'Permit-Pending' para validación de yacimientos con 80% de confianza",
-    "Escaneo espectral remoto no invasivo mediante inferencia de firmas magnéticas y gravimétricas",
-    "Filtro de Frecuencia para la soberanía del usuario y purga de logs de intenciones",
-    "Análisis de materiales mediante modelado molecular de resonancia de plasma",
-    "Trazabilidad inmutable de recursos bajo coordenadas WGS84/MAGNA-SIRGAS"
+    "Soberanía de Datos verificable (NIT 1042422227-1 con dígito Mod-11 real)",
+    "Proyección geodésica real EPSG:9377 (MAGNA-SIRGAS Origen Nacional Colombia sobre GRS80)",
+    "Hojas canónicas SC-001–SC-004 alineadas con raíz documental SHA-256 y raíz Merkle Keccak-256",
+    "Monitoreo sísmico real en Colombia y la región andina vía USGS Live GeoJSON",
+    "Auditoría medible en disco de rutas, módulos, secretos y reglas de seguridad Firestore"
   ],
-  architecture: "Arquitectura orientada a eventos con microservicios efímeros que procesan señales del mundo físico mediante gemelos digitales, utilizando algoritmos de aprendizaje profundo cuántico para correlacionar anomalías magnéticas y térmicas con perfiles de minerales sin intervención invasiva.",
+  architecture: "Arquitectura de capas con LUMINAX Oracle Nexus V1.0.1-baseline como referencia única verificable, conectando GeoEnclaves (EPSG:9377), GeoVisión (USGS en vivo) y Sentinel (privacidad ética sin persistencia) mediante contratos estándar sin duplicación.",
   steps: [
-    "Ingestión de datos multi-fuente: Sensores remotos, satelitales e históricos de yacimientos.",
-    "Cálculo de probabilidad mediante la Matriz de Rendimiento Cuántico para identificar nodos de alto valor.",
-    "Ejecución de simulaciones moleculares de estabilidad de materiales en el bus de eventos.",
-    "Validación de soberanía mediante el Filtro de Frecuencia para asegurar la privacidad del investigador.",
-    "Despliegue de estrategias industriales automatizadas basadas en predicciones de eficiencia energética."
+    "Normalización de la hoja canónica compartida (schemaVersion, depositId, docHashSha256) en SC-002, SC-003 y SC-004.",
+    "Alineación de hashes entre la raíz SHA-256 documental y la raíz Merkle keccak256 para validación externa.",
+    "Exportación del Manifiesto de Arquitectura V1.0.1-baseline para GitBook, NotebookLM y GitHub.",
+    "Auditoría de higiene de configuración, secretos y scripts sueltos en la raíz del proyecto.",
+    "Conexión unificada de GeoEnclaves y GeoVisión mediante contratos estándar sin duplicación.",
+    "Emisión del reporte final de conformidad basado en evidencia medible del repositorio."
   ]
 };
 
@@ -5519,7 +5520,7 @@ const getPromptQuality = (prompt: string) => {
 export default function App() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [recipe, setRecipe] = useState<TechRecipe | null>(LUMINAX_LOCALHOST_DIAGNOSTIC_RECIPE);
+  const [recipe, setRecipe] = useState<TechRecipe | null>(LUMINAX_ORACLE_NEXUS);
   const [error, setError] = useState<string | null>(null);
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubData, setGithubData] = useState<{ targetRepo: GitHubRepo, otherRepos: GitHubRepo[] } | null>(null);

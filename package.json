@@ -16,6 +16,7 @@
   "dependencies": {
     "@google-cloud/storage": "^9.0.0",
     "@google/genai": "^3.3.0",
+    "@noble/hashes": "^2.5.1",
     "@tailwindcss/vite": "^4.1.14",
     "@types/d3": "^7.4.3",
     "@types/web-push": "^3.6.4",
